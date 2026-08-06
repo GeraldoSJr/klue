@@ -44,6 +44,10 @@ class WorkloadManager:
         """
         setup = self.data['setup']
 
+        if not setup:
+            self.log("[INFO] No setup objects to apply. Going straight to the emulation.")
+            return
+
         for namespace, pods in setup.items():
             self.create_namespace_if_not_exists(namespace)
             for pod in pods:

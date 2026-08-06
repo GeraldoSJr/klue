@@ -1,0 +1,16 @@
+# node-exporter tolerates every taint, so it lands on the KWOK nodes created during the emulation
+# as well. Those nodes have no kubelet behind them: each one only adds a scrape target that fails
+# every 30s (192 of them were seen in a single emulation) and, worse, a DaemonSet pod that the
+# provisioner has to account for as overhead on every node it creates, which changes the instance
+# type it picks. All the fake nodes carry the kwok.x-k8s.io/node label, whatever the provisioner
+# that created them (Karpenter, Cluster Autoscaler or the node generator of KLUE).
+spec:
+  template:
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kwok.x-k8s.io/node
+                operator: DoesNotExist

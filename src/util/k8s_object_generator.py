@@ -5,6 +5,7 @@ to create these objects based on input data and group information, enabling
 dynamic and automated Kubernetes resource management.
 """
 import pandas as pd
+from util import provisioners
 from util.k8s_objects.nodeclaim_generator import NodeClaimGenerator
 from util.k8s_objects.deployments_generator import DeploymentsGenerator
 from util.k8s_objects.jobs_generator import JobsGenerator
@@ -13,10 +14,11 @@ from util.k8s_objects.node_generator import NodeGenerator
 
 class K8SObjectGenerator:
     
-    def __init__(self, karpenter=True):
+    def __init__(self, provisioner=provisioners.KARPENTER, custom_scheduler=True):
+        self.provisioner = provisioner
         self.nodeclaim_generator = NodeClaimGenerator()
         self.node_generator = NodeGenerator()
-        self.deployments_generator = DeploymentsGenerator(karpenter=karpenter)
+        self.deployments_generator = DeploymentsGenerator(provisioner=provisioner, custom_scheduler=custom_scheduler)
         self.statefulsets_generator = StatefulSetsGenerator()
         self.jobs_generator = JobsGenerator()
     
@@ -34,8 +36,8 @@ class K8SObjectGenerator:
         
         return nodeclaim
 
-    def generate_node(self, instance_type, instance_data, instance_name=None):
-        node = self.node_generator.generate_node(instance_type, instance_data, instance_name)
+    def generate_node(self, instance_type, instance_data, instance_name=None, nodegroup=None):
+        node = self.node_generator.generate_node(instance_type, instance_data, instance_name, nodegroup=nodegroup)
 
         if node == None:
             self.log(f"Instância '{instance_type}' não encontrada.")

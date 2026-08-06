@@ -1,0 +1,23 @@
+# The operator reconciles Prometheus and every ServiceMonitor of the emulation (Karpenter, Cluster
+# Autoscaler, KWOK), and its metrics proxy was seen throttled in ~92% of its CPU periods with the
+# limits of the release (cpu 200m for the operator, 20m for the proxy).
+spec:
+  template:
+    spec:
+      containers:
+      - name: prometheus-operator
+        resources:
+          requests:
+            cpu: 100m
+            memory: 100Mi
+          limits:
+            cpu: "1"
+            memory: 512Mi
+      - name: kube-rbac-proxy
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi

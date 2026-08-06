@@ -5,6 +5,7 @@ It merges multiple sources of pod-related data, and outputs structured trace and
 
 import json
 import pandas as pd
+from util import provisioners
 from util.k8s_object_generator import K8SObjectGenerator
 
 class TracerKWOKOnly:
@@ -19,10 +20,10 @@ class TracerKWOKOnly:
     and a time-series trace of events (object applications, deletions, scaling)
     for the emulation environment. It is specifically tailored to generate objects
     compatible with a KWOK-based simulation (e.g., not generating Karpenter-specific
-    NodePools or Provisioners directly, as K8SObjectGenerator is called with karpenter=False).
+    NodePools or Provisioners directly, as K8SObjectGenerator is called without a provisioner).
     """
 
-    def __init__(self, kube_pod_container_resource_requests_path, container_cpu_usage_seconds_total, kube_pod_owner_path, kube_pod_status_phase, kube_replicaset_owner_path, instance_types_path):
+    def __init__(self, kube_pod_container_resource_requests_path, container_cpu_usage_seconds_total, kube_pod_owner_path, kube_pod_status_phase, kube_replicaset_owner_path, instance_types_path, skip_setup=False):
         """
         Initializes the Tracer class with the paths to various Kubernetes-related data files.
         """
@@ -32,7 +33,8 @@ class TracerKWOKOnly:
         self.kube_pod_status_phase_path = kube_pod_status_phase
         self.kube_replicaset_owner_path = kube_replicaset_owner_path
         self.instance_types_path = instance_types_path
-        self.k8s_objects_generator = K8SObjectGenerator(karpenter=False)
+        self.skip_setup = skip_setup
+        self.k8s_objects_generator = K8SObjectGenerator(provisioner=provisioners.NONE, custom_scheduler=not skip_setup)
 
     def log(self, message):
         """
@@ -385,7 +387,7 @@ class TracerKWOKOnly:
         first_timestamp = self.df_final['timestamp'].min()
 
         for timestamp, group in self.df_final.groupby('timestamp'):
-            if timestamp == first_timestamp:
+            if timestamp == first_timestamp and not self.skip_setup:
                 workload_objects['setup'], _, _ = self.k8s_objects_generator.generate_deployments(group)
             else:
                 applied_objects, deleted_objects, scaled_replicasets = self.k8s_objects_generator.generate_deployments(group)
@@ -494,8 +496,10 @@ class TracerKWOKOnly:
                     deleted_objects.append(instance_name)
                 else:
                     node = self.k8s_objects_generator.generate_node(instance_type, instance_data, instance_name)
-                    target_list = infrastructure_objects['setup'] if timestamp == first_timestamp else applied_objects
-                    target_list.append(node)
+                    if timestamp == first_timestamp and not self.skip_setup:
+                        infrastructure_objects['setup'].append(node)
+                    else:
+                        applied_objects.append(node)
 
             infrastructure_objects['emulation'].append({
                 "timestamp": int(timestamp),

@@ -4,3 +4,8 @@
 [submodule "kwok-karpenter-install/kube-prometheus"]
 	path = kwok-karpenter-install/kube-prometheus
 	url = https://github.com/prometheus-operator/kube-prometheus.git
+[submodule "kwok-karpenter-install/cluster-autoscaler-code"]
+	path = kwok-karpenter-install/cluster-autoscaler-code
+	url = https://github.com/kubernetes/autoscaler.git
+	branch = cluster-autoscaler-release-1.35
+	shallow = true

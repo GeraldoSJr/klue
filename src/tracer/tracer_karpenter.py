@@ -4,7 +4,9 @@ It merges multiple sources of pod-related data, and outputs structured trace and
 """
 
 import json
+import os
 import pandas as pd
+from util import provisioners
 from util.k8s_object_generator import K8SObjectGenerator
 
 class TracerKarpenter:
@@ -19,9 +21,11 @@ class TracerKarpenter:
         karpenter_pods_state_path (str): Path to the CSV file containing Karpenter pod state information.
         kube_pod_owner_path (str): Path to the CSV file containing pod owner information.
         kube_replicaset_owner_path (str): Path to the CSV file containing replicaset owner information.
+        nodepool_name (str): Nodepool applied to the emulation cluster, used when the trace has no
+            karpenter_pods_state metric.
     """
 
-    def __init__(self, kube_pod_container_resource_requests_path, karpenter_pods_state_path, kube_pod_owner_path, kube_replicaset_owner_path, instance_types_path):
+    def __init__(self, kube_pod_container_resource_requests_path, karpenter_pods_state_path, kube_pod_owner_path, kube_replicaset_owner_path, instance_types_path, skip_setup=False, nodepool_name="default"):
         """
         Initializes the Tracer class with the paths to various Kubernetes-related data files.
         """
@@ -30,7 +34,9 @@ class TracerKarpenter:
         self.kube_pod_owner_path = kube_pod_owner_path
         self.kube_replicaset_owner_path = kube_replicaset_owner_path
         self.instance_types_path = instance_types_path
-        self.k8s_objects_generator = K8SObjectGenerator()
+        self.skip_setup = skip_setup
+        self.nodepool_name = nodepool_name
+        self.k8s_objects_generator = K8SObjectGenerator(provisioner=provisioners.KARPENTER, custom_scheduler=not skip_setup)
 
     def log(self, message):
         """
@@ -42,12 +48,42 @@ class TracerKarpenter:
         """
         Load data from CSV files into pandas DataFrames.
         Logs an informational message before loading the data.
+
+        The karpenter_pods_state metric only exists in traces collected from clusters that
+        were already running Karpenter. When it is missing, an equivalent DataFrame is built
+        from the resource requests metric (see `build_pods_state_from_requests`).
         """
         self.log("[INFO] Loading data from CSV files.")
         self.kube_pod_container_resource_requests = pd.read_csv(self.kube_pod_container_resource_requests_path)
-        self.karpenter_pods_state = pd.read_csv(self.karpenter_pods_state_path)
         self.kube_pod_owner = pd.read_csv(self.kube_pod_owner_path)
         self.kube_replicaset_owner = pd.read_csv(self.kube_replicaset_owner_path)
+
+        if os.path.exists(self.karpenter_pods_state_path):
+            self.karpenter_pods_state = pd.read_csv(self.karpenter_pods_state_path)
+        else:
+            self.log(f"[WARN] {self.karpenter_pods_state_path} not found: the trace comes from a cluster without Karpenter.")
+            self.log(f"[WARN] Every pod will be traced as unallocated, on the nodepool '{self.nodepool_name}'. No nodeclaim will be generated.")
+            self.karpenter_pods_state = self.build_pods_state_from_requests()
+
+    def build_pods_state_from_requests(self):
+        """
+        Builds a karpenter_pods_state equivalent DataFrame for traces collected in clusters
+        without Karpenter.
+
+        This metric is the only source of the 'instance_type' and 'nodepool' columns. Without it
+        there is no way (and no need) to know on which instance type each pod was running, so every
+        pod is marked as unallocated. As a consequence no nodeclaim is generated for the setup and
+        Karpenter itself provisions the nodes for the pods created during the emulation. The nodepool
+        is the one applied to the emulation cluster (--nodepool-path).
+        """
+        pods_state = self.kube_pod_container_resource_requests[['timestamp', 'pod', 'node']]
+        pods_state = pods_state.drop_duplicates(subset=['timestamp', 'pod'], keep='first').copy()
+
+        pods_state['instance_type'] = 'unallocated'
+        pods_state['nodepool'] = self.nodepool_name
+        pods_state['phase'] = 'Pending'
+
+        return pods_state
 
     def normalize_timestamps(self, dfs_list):
         """
@@ -307,7 +343,7 @@ class TracerKarpenter:
         first_timestamp = self.df_final['timestamp'].min()
 
         for timestamp, group in self.df_final.groupby('timestamp'):
-            if timestamp == first_timestamp:
+            if timestamp == first_timestamp and not self.skip_setup:
                 workload_objects['setup'], _, _ = self.k8s_objects_generator.generate_deployments(group)
             else:
                 applied_objects, deleted_objects, scaled_replicasets = self.k8s_objects_generator.generate_deployments(group)
@@ -338,10 +374,11 @@ class TracerKarpenter:
         with open(self.instance_types_path, encoding="utf-8") as f:
             instance_data = json.load(f)
 
-        for (_, nodepool_name, instance_type), _ in df_grouped:
-            nodeclaim = self.k8s_objects_generator.generate_nodeclaim(instance_type, instance_data, nodepool_name)
-            if nodeclaim:
-                infrastructure_objects['setup'].append(nodeclaim)
+        if not self.skip_setup:
+            for (_, nodepool_name, instance_type), _ in df_grouped:
+                nodeclaim = self.k8s_objects_generator.generate_nodeclaim(instance_type, instance_data, nodepool_name)
+                if nodeclaim:
+                    infrastructure_objects['setup'].append(nodeclaim)
 
         return infrastructure_objects
 

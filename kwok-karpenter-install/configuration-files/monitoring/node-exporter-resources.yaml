@@ -1,0 +1,15 @@
+# node-exporter itself is barely used by an emulation (its metrics are not in src/metrics.txt), but
+# the proxy in front of it was seen throttled in ~83% of its CPU periods, which shows up as slow
+# scrapes and as noise when looking for real throttling in the next run.
+spec:
+  template:
+    spec:
+      containers:
+      - name: kube-rbac-proxy
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi

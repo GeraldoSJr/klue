@@ -91,13 +91,13 @@ spec:
         - name: custom-scheduler
           image: registry.k8s.io/kube-scheduler:v1.31.0
           imagePullPolicy: IfNotPresent
+          # No kubeconfig is passed on purpose: the scheduler uses the in-cluster
+          # credentials of its service account. The /etc/kubernetes/scheduler.conf file
+          # only exists on kubeadm based clusters (minikube), not on k3s/k3d ones.
           command:
             - kube-scheduler
-            - --authentication-kubeconfig=/etc/kubernetes/scheduler.conf
-            - --authorization-kubeconfig=/etc/kubernetes/scheduler.conf
             - --bind-address=127.0.0.1
             - --secure-port=10261
-            - --kubeconfig=/etc/kubernetes/scheduler.conf
             - --config=/etc/kubernetes/my-scheduler/my-scheduler-config.yaml
           resources:
             requests:
@@ -123,9 +123,6 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 15
           volumeMounts:
-            - mountPath: /etc/kubernetes/scheduler.conf
-              name: kubeconfig
-              readOnly: true
             - name: config-volume
               mountPath: /etc/kubernetes/my-scheduler
       hostNetwork: true
@@ -134,10 +131,6 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       volumes:
-        - name: kubeconfig
-          hostPath:
-            path: /etc/kubernetes/scheduler.conf
-            type: FileOrCreate
         - name: config-volume
           configMap:
             name: custom-scheduler-config

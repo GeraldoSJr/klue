@@ -5,6 +5,7 @@ associate pods with their respective nodes. The class interacts with the Kuberne
 API and processes data to generate mappings that can be used for emulation purposes.
 """
 import pandas as pd
+from util import provisioners
 from util.k8s_api.k8s_api import K8SAPI
 
 class PodsMapping:
@@ -16,7 +17,7 @@ class PodsMapping:
     """
     PODS_ALLOCATION_PATH = "/tmp/pods_allocation.csv"
 
-    def __init__(self, karpenter):
+    def __init__(self, provisioner):
         """
         Initializes the PodsMapping class.
 
@@ -24,7 +25,15 @@ class PodsMapping:
         of the K8SAPI class and assigning it to the `k8s_api` attribute.
         """
         self.k8s_api = K8SAPI()
-        self.karpenter = karpenter
+        self.provisioner = provisioner
+
+    @property
+    def karpenter(self):
+        """
+        Only the nodes provisioned by Karpenter belong to a nodepool. The nodes of the other
+        provisioners are grouped by instance type alone.
+        """
+        return self.provisioner == provisioners.KARPENTER
 
     def log(self, message):
         """

@@ -1,0 +1,19 @@
+# Tuning merged into the KwokConfiguration that comes with the installed KWOK release, so that a
+# single controller keeps up with the amount of fake nodes and pods of an emulation.
+#
+# Only the options declared here are overridden. Everything else the release ships in that file is
+# preserved, which matters: it is where the annotation selector that scopes which nodes KWOK manages
+# (kwok.x-k8s.io/node=fake) and the list of enabled CRDs (used by stage-fast.yaml and by the usage
+# metrics) live.
+#
+# Values of the release, for reference:
+#   podPlayStageParallelism   4  (pod stage transitions, e.g. turning a pod into Running)
+#   nodePlayStageParallelism  4  (node stage transitions, e.g. turning a node into Ready)
+#   nodeLeaseParallelism      4  (node lease renewals, what keeps the fake nodes Ready)
+#   podsOnNodeSyncParallelism 1  (workers syncing the pods of each node; absent from the released
+#                                 file, it comes from the defaults of the binary)
+options:
+  podPlayStageParallelism: 64
+  nodePlayStageParallelism: 32
+  nodeLeaseParallelism: 32
+  podsOnNodeSyncParallelism: 16

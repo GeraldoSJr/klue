@@ -1,0 +1,31 @@
+# The blackbox exporter plays no part in the results of an emulation, but its three containers were
+# the most throttled of the cluster (up to ~95% of their CPU periods with the 20m limits of the
+# release). Raising them keeps the throttling readings of the next run meaningful.
+spec:
+  template:
+    spec:
+      containers:
+      - name: blackbox-exporter
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+      - name: module-configmap-reloader
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+      - name: kube-rbac-proxy
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi

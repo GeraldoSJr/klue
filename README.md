@@ -15,6 +15,8 @@ Execute our emulation tool is a very simple process, but it requires a configure
 
 **Note:** We strongly recommend using a Minikube or EKS cluster, but you can also use any other Kubernetes cluster, once you have installed the dependencies to run an emulation.
 
+**Note:** KLUE keeps the code of the provisioners it installs (Karpenter and Cluster Autoscaler) and of the monitoring stack in git submodules, so clone the repository with `git clone --recurse-submodules`, or run `git submodule update --init --recursive` in a clone you already have.
+
 ### 📌 Installing Dependencies
 To install the required dependencies for an Minikube or EKS cluster (don't worry about how to create one of these kind of clusters for now), run the following command:
 ```bash
@@ -66,7 +68,18 @@ If you want to use Karpenter for dynamic node management, you need to provide th
 ```
 **OBS:** The `<trace-path>` should not ends with /, you need to provide a path in the format /path/to/trace
 
-#### 3. **Skip Tracer Step**
+#### 3. **Enable Cluster Autoscaler (Dynamic Node Management)**
+If you want to use the [Kubernetes Cluster Autoscaler](https://github.com/kubernetes/autoscaler) instead of Karpenter, use `--use-cluster-autoscaler`. There is no nodepool to provide: KLUE generates the node templates of the autoscaler from the `instance_types.json` of the trace, one nodegroup per instance type, so the nodes it provisions have the capacity declared there:
+```bash
+./execute_emulation.sh --sim --use-cluster <cluster-context> --data-path <trace-path> --use-cluster-autoscaler
+```
+The generated templates are written to `/tmp/kwok-provider-templates.yaml` before being applied, so you can inspect what the autoscaler read. If you would rather write the templates yourself, pass them with `--templates-path`:
+```bash
+./execute_emulation.sh --sim --use-cluster <cluster-context> --data-path <trace-path> --use-cluster-autoscaler --templates-path <templates-path>
+```
+**OBS:** `--use-karpenter` and `--use-cluster-autoscaler` are mutually exclusive: an emulation has a single provisioner.
+
+#### 4. **Skip Tracer Step**
 Like we said before in [this guide](https://github.com/ufcg-lsd/klue/tree/main/docs/#INPUT), you can execute our emulation tool in a lot of scenarious. One of them, is the one which you have one input in the format of our tool. 
 Add `--skip-tracer` to any command to skip the trace generation step:
 ```bash
@@ -88,7 +101,7 @@ Set up a development environment (no emulation), it's just for test Karpenter ac
 ```bash
 ./execute_emulation.sh --dev --use-cluster <cluster-context>
 ```
-You can also combine with `--use-karpenter` if needed (it will install the karpenter in your cluster).
+You can also combine with `--use-karpenter` or `--use-cluster-autoscaler` if needed (it will install the chosen provisioner in your cluster).
 
 ---
 

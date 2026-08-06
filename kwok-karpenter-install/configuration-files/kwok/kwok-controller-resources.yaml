@@ -1,0 +1,21 @@
+# The KWOK release declares no resources for its controller, which leaves it in the lowest QoS
+# class: exactly the pod that gets squeezed first when an emulation fills the cluster with fake
+# nodes and pods.
+#
+# There is no CPU limit on purpose. The controller is the process replicating every node and pod of
+# the emulation, and throttling it would defeat the raised parallelism of kwok-options.yaml. The
+# memory limit is only a ceiling for a runaway controller: it is well above what the informer caches
+# of an emulation need.
+#
+# The requests fit the cluster created by create-cluster.sh (minikube with 4 CPUs and 6GB).
+spec:
+  template:
+    spec:
+      containers:
+      - name: kwok-controller
+        resources:
+          requests:
+            cpu: "1"
+            memory: 1Gi
+          limits:
+            memory: 4Gi

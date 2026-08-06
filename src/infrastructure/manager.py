@@ -5,6 +5,8 @@ for trace-driven experiments. It handles applying Kubernetes objects, managing n
 
 import json
 import time
+from util import provisioners
+from util.cluster_autoscaler import ClusterAutoscaler
 from util.k8s_api.k8s_api import K8SAPI
 from util.k8s_object_applier import KubernetesObjectApplier
 
@@ -12,11 +14,13 @@ class InfrastructureManager:
     TIME_OUT = 200
     AMOUNT_OF_REAL_NODES = 1
 
-    def __init__(self, data_path, karpenter, emulation_phase):
+    def __init__(self, data_path, provisioner, emulation_phase):
         """
         Initializes the Manager class.
         """
-        self.karpenter = karpenter
+        self.provisioner = provisioner
+        self.karpenter = provisioner == provisioners.KARPENTER
+        self.cluster_autoscaler = ClusterAutoscaler() if provisioner == provisioners.CLUSTER_AUTOSCALER else None
         self.emulation_phase = emulation_phase
 
         self.k8s_api = K8SAPI(timeout=self.TIME_OUT)
@@ -38,6 +42,13 @@ class InfrastructureManager:
         if self.karpenter == True:
             self.log("[INFO] Expanding nodepools disruption time to 6000 minutes.")
             self.expand_nodepools_disruption_time()
+
+        if self.cluster_autoscaler:
+            # The equivalent of the nodepool disruption freeze above: the autoscaler cannot be
+            # allowed to react while KLUE creates the nodes of the setup phase and pins the setup
+            # pods to them.
+            self.log("[INFO] Stopping the Cluster Autoscaler during the setup of the infrastructure.")
+            self.cluster_autoscaler.scale(0)
 
     def setup(self):
         """
@@ -68,10 +79,18 @@ class InfrastructureManager:
         If Karpenter mode is enabled (self.karpenter is True), this method
         restores the disruption time of nodepools to their original values
         by calling `self.restore_nodepools_disruption_time()`.
+
+        In Cluster Autoscaler mode the autoscaler is started again. It reloads its templates, whose
+        desired-count matches the nodes created for the setup phase, and takes over the
+        provisioning of the cluster for the rest of the emulation.
         """
         if self.karpenter == True:
             self.log("[INFO] Restoring nodepools disruption time to original values.")
             self.restore_nodepools_disruption_time()
+
+        if self.cluster_autoscaler:
+            self.log("[INFO] Starting the Cluster Autoscaler back for the emulation.")
+            self.cluster_autoscaler.scale(1)
 
     def emulation(self):
         """

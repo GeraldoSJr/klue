@@ -1,0 +1,37 @@
+# kube-state-metrics is where every kube_* metric of an emulation comes from (see src/metrics.txt),
+# so it is on the critical path of the results: if it is throttled or restarted, the collected CSVs
+# come out with gaps.
+#
+# The limits of kube-prometheus are sized for a small cluster (cpu 100m / memory 250Mi for
+# kube-state-metrics, cpu 40m and 20m for the proxies in front of it). An emulation holds thousands
+# of fake pods on tens of fake nodes, which is both far more objects to keep in memory and far more
+# bytes to serve on every scrape: with the released limits the proxies were seen throttled in ~88%
+# of their CPU periods, and the 250Mi memory limit is close to what the cache of an emulation needs.
+spec:
+  template:
+    spec:
+      containers:
+      - name: kube-state-metrics
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: "2"
+            memory: 2Gi
+      - name: kube-rbac-proxy-main
+        resources:
+          requests:
+            cpu: 20m
+            memory: 32Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+      - name: kube-rbac-proxy-self
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi

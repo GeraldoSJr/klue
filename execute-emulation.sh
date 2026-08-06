@@ -2,7 +2,7 @@
 
 # Função para exibir a ajuda
 usage() {
-    echo "Uso: $0 [--dev | --sim] [--use-cluster CONTEXT] [--data-path PATH] [--nodepool-path PATH] [--use-karpenter] [--skip-tracer] [--static-infra] [--static-workload] [-h | --help]"
+    echo "Uso: $0 [--dev | --sim] [--use-cluster CONTEXT] [--data-path PATH] [--nodepool-path PATH] [--use-karpenter] [--use-cluster-autoscaler] [--templates-path PATH] [--skip-tracer] [--skip-infra] [--skip-setup] [--skip-install] [--static-infra] [--static-workload] [-h | --help]"
     echo ""
     echo "Opções:"
     echo "  --dev                 Criar ambiente de desenvolvimento"
@@ -11,7 +11,16 @@ usage() {
     echo "  --data-path PATH      Especificar o caminho do trace a ser usado na emulação"
     echo "  --nodepool-path PATH  Especificar o caminho do nodepool a ser usado na emulação"
     echo "  --use-karpenter       Ativar o Karpenter para gerenciamento de nós"
+    echo "  --use-cluster-autoscaler"
+    echo "                        Ativar o Cluster Autoscaler para gerenciamento de nós"
+    echo "                        (mutuamente exclusivo com --use-karpenter)"
+    echo "  --templates-path PATH Usar um kwok-provider-templates pronto em vez de gerá-lo a"
+    echo "                        partir do instance_types.json do trace (só com --use-cluster-autoscaler)"
     echo "  --skip-tracer         Pular a execução do tracer"
+    echo "  --skip-infra          Pular setup e emulação de infraestrutura (apenas workload)"
+    echo "  --skip-setup          Gerar trace sem objetos de setup (setup vazio nos JSONs gerados)"
+    echo "  --skip-install        Pular a instalação do ambiente (KWOK, provisionador e monitoramento)"
+    echo "                        Use em execuções repetidas, quando o cluster já está preparado"
     echo "  --static-infra        Usar infraestrutura estática na emulação"
     echo "  --static-workload     Usar workload estático na emulação"
     echo "  -h, --help            Exibir esta mensagem de ajuda"
@@ -31,10 +40,16 @@ CLUSTER_ACTION=""
 CLUSTER_CONTEXT=""
 TRACE_PATH=""
 NODEPOOL_PATH=""
+TEMPLATES_PATH=""
 TRACER="no-skip"
-KARPENTER="karpenter-off"
+USE_KARPENTER="no"
+USE_CLUSTER_AUTOSCALER="no"
+PROVISIONER="none"
 INFRASTRUCTURE="dynamic"
 WORKLOAD="dynamic"
+SKIP_INFRA="no-skip-infra"
+SKIP_SETUP="no-skip-setup"
+SKIP_INSTALL="no-skip-install"
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -59,12 +74,32 @@ while [[ $# -gt 0 ]]; do
             NODEPOOL_PATH="$2"
             shift 2
             ;;
+        --templates-path)
+            TEMPLATES_PATH="$2"
+            shift 2
+            ;;
         --use-karpenter)
-            KARPENTER="karpenter-on"
+            USE_KARPENTER="yes"
+            shift
+            ;;
+        --use-cluster-autoscaler)
+            USE_CLUSTER_AUTOSCALER="yes"
             shift
             ;;
         --skip-tracer)
             TRACER="skip-tracer"
+            shift
+            ;;
+        --skip-infra)
+            SKIP_INFRA="skip-infra"
+            shift
+            ;;
+        --skip-setup)
+            SKIP_SETUP="skip-setup"
+            shift
+            ;;
+        --skip-install)
+            SKIP_INSTALL="skip-install"
             shift
             ;;
         --static-infra)
@@ -101,20 +136,42 @@ if [[ $ENVIRONMENT == "emulation" && -z $TRACE_PATH ]]; then
     usage
 fi
 
-if [[ $ENVIRONMENT == "emulation" && $KARPENTER == "karpenter-on" && -z $NODEPOOL_PATH ]]; then
+if [[ $USE_KARPENTER == "yes" && $USE_CLUSTER_AUTOSCALER == "yes" ]]; then
+    echo "Erro: --use-karpenter e --use-cluster-autoscaler são mutuamente exclusivos."
+    usage
+fi
+
+if [[ $USE_KARPENTER == "yes" ]]; then
+    PROVISIONER="karpenter"
+elif [[ $USE_CLUSTER_AUTOSCALER == "yes" ]]; then
+    PROVISIONER="cluster-autoscaler"
+fi
+
+if [[ $ENVIRONMENT == "emulation" && $PROVISIONER == "karpenter" && -z $NODEPOOL_PATH ]]; then
     echo "Erro: É necessário especificar --nodepool-path ao usar --sim com --use-karpenter."
     usage
 fi
 
+if [[ -n $TEMPLATES_PATH && $PROVISIONER != "cluster-autoscaler" ]]; then
+    echo "Erro: --templates-path só pode ser usado com --use-cluster-autoscaler."
+    usage
+fi
+
 # Configuração do ambiente
+install_environment() {
+    if [[ $SKIP_INSTALL == "skip-install" ]]; then
+        echo "Pulando a instalação do ambiente (KWOK, provisionador e monitoramento)."
+        return
+    fi
+
+    (cd kwok-karpenter-install && ./setup.sh "$PROVISIONER")
+}
+
 if [[ $ENVIRONMENT == "development" ]]; then
     echo "Configurando ambiente de desenvolvimento..."
-    cd kwok-karpenter-install
-    ./setup.sh "$KARPENTER"
+    install_environment
 elif [[ $ENVIRONMENT == "emulation" ]]; then
     echo "Configurando ambiente de emulação..."
-    cd kwok-karpenter-install
-    ./setup.sh "$KARPENTER"
-    cd ..
-    python3 src/main.py "$TRACE_PATH" "$NODEPOOL_PATH" "$KARPENTER" "$TRACER" "$INFRASTRUCTURE" "$WORKLOAD"
+    install_environment
+    python3 src/main.py "$TRACE_PATH" "$NODEPOOL_PATH" "$PROVISIONER" "$TRACER" "$INFRASTRUCTURE" "$WORKLOAD" "$SKIP_INFRA" "$SKIP_SETUP" "$TEMPLATES_PATH"
 fi

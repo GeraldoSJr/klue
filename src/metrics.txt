@@ -1,9 +1,45 @@
+# Metrics collected from Prometheus at the end of each collection window. Blank lines and lines
+# starting with # are ignored. The metrics of the provisioner that is not in use in a given
+# emulation simply come back empty.
+
+# Workload of the emulation, and the source of the traces of the next ones.
 kube_pod_owner
 kube_replicaset_owner
-karpenter_nodes_allocatable
-karpenter_pods_state
 kube_deployment_spec_replicas
 kube_pod_container_resource_requests
 container_cpu_usage_seconds_total
 kube_pod_status_phase
 kube_pod_info
+
+# Karpenter.
+karpenter_nodes_allocatable
+karpenter_pods_state
+
+# Cluster Autoscaler.
+cluster_autoscaler_nodes_count
+cluster_autoscaler_unschedulable_pods_count
+cluster_autoscaler_scaled_up_nodes_total
+cluster_autoscaler_scaled_down_nodes_total
+cluster_autoscaler_failed_scale_ups_total
+cluster_autoscaler_errors_total
+cluster_autoscaler_evicted_pods_total
+# Nodes the autoscaler considers idle, and the ones it wanted to remove but could not: this is where
+# a scale down that never happens shows up.
+cluster_autoscaler_unneeded_nodes_count
+cluster_autoscaler_unremovable_nodes_count
+cluster_autoscaler_pending_node_deletions
+cluster_autoscaler_scale_down_in_cooldown
+cluster_autoscaler_skipped_scale_events_count
+# Size of the cluster as the autoscaler sees it, which is what compares to karpenter_nodes_allocatable.
+cluster_autoscaler_cluster_cpu_current_cores
+cluster_autoscaler_cluster_memory_current_bytes
+cluster_autoscaler_node_groups_count
+cluster_autoscaler_max_nodes_count
+# Health of the autoscaler loop itself: whether it is autoscaling at all and when it last ran.
+cluster_autoscaler_cluster_safe_to_autoscale
+cluster_autoscaler_last_activity
+# Duration of the phases of the loop. This is a histogram, so the series are _sum and _count: the
+# _bucket series are not collected because their cardinality (one series per bucket, per function)
+# is not worth it in an emulation of several days.
+cluster_autoscaler_function_duration_seconds_sum
+cluster_autoscaler_function_duration_seconds_count
