@@ -17,11 +17,34 @@ from util import provisioners
 from util.cluster_autoscaler import ClusterAutoscaler
 from util.k8s_objects.kwok_provider_templates_generator import KwokProviderTemplatesGenerator
 
+def parse_speed_by(value):
+    """
+    Normalizes a --speed-by value coming from the command line.
+
+    An empty/missing value means the emulation runs at the speed of the original trace.
+
+    Raises:
+        ValueError: if the value is not a number, or is not >= 1.
+    """
+    if value in (None, ""):
+        return 1.0
+
+    try:
+        speed_by = float(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"Invalid --speed-by '{value}': expected a number.") from error
+
+    if speed_by < 1:
+        raise ValueError(f"Invalid --speed-by '{value}': expected a number >= 1.")
+
+    return speed_by
+
+
 class Main:
     INFRASTRUCTURE_DESCRIPTION_PATH = "/tmp/infrastructure_description.json"
     TEMPLATES_OUTPUT_PATH = "/tmp/kwok-provider-templates.yaml"
 
-    def __init__(self, trace_path, nodepool_path, provisioner, tracer_skip, infrastructure, workload, skip_infra, skip_setup=False, templates_path=None):
+    def __init__(self, trace_path, nodepool_path, provisioner, tracer_skip, infrastructure, workload, skip_infra, skip_setup=False, templates_path=None, speed_by=1.0):
         self.trace_path = trace_path
         self.nodepool_path = nodepool_path
         self.provisioner = provisioner
@@ -31,6 +54,7 @@ class Main:
         self.skip_infra = skip_infra
         self.skip_setup = skip_setup
         self.templates_path = templates_path
+        self.speed_by = speed_by
 
     def log(self, message):
         """
@@ -109,7 +133,7 @@ class Main:
         parameters and calls its run method to start the emulation.
         """
         # Executa o broker.py
-        manager = Manager(provisioner=self.provisioner, infrastructure=self.infrastructure, workload=self.workload, skip_infra=self.skip_infra, skip_setup=self.skip_setup)
+        manager = Manager(provisioner=self.provisioner, infrastructure=self.infrastructure, workload=self.workload, skip_infra=self.skip_infra, skip_setup=self.skip_setup, speed_by=self.speed_by)
         manager.run()
 
     def count_setup_nodes_by_instance_type(self):
@@ -194,7 +218,7 @@ if __name__ == "__main__":
     5. Initializes and runs the Manager to handle the emulation process.
     """
     if len(sys.argv) < 3:
-        print(f"Uso: {sys.argv[0]} <data_path> <nodepool_path> <{'/'.join(provisioners.ALL)}> <skip-tracer/no-skip> <infrastructure> <workload> <skip-infra/no-skip-infra> [skip-setup/no-skip-setup] [templates_path]")
+        print(f"Uso: {sys.argv[0]} <data_path> <nodepool_path> <{'/'.join(provisioners.ALL)}> <skip-tracer/no-skip> <infrastructure> <workload> <skip-infra/no-skip-infra> [skip-setup/no-skip-setup] [templates_path] [speed_by]")
         sys.exit(1)
 
     trace_path = sys.argv[1]
@@ -206,7 +230,8 @@ if __name__ == "__main__":
     skip_infra = True if (len(sys.argv) > 7 and sys.argv[7] == "skip-infra") else False
     skip_setup = True if (len(sys.argv) > 8 and sys.argv[8] == "skip-setup") else False
     templates_path = sys.argv[9] if len(sys.argv) > 9 and sys.argv[9] else None
+    speed_by = parse_speed_by(sys.argv[10] if len(sys.argv) > 10 else None)
 
-    main_instance = Main(trace_path, nodepool_path, provisioner, tracer_skip, infrastructure, workload, skip_infra, skip_setup, templates_path)
+    main_instance = Main(trace_path, nodepool_path, provisioner, tracer_skip, infrastructure, workload, skip_infra, skip_setup, templates_path, speed_by)
 
     main_instance.run()

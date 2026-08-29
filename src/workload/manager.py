@@ -10,11 +10,12 @@ from util.k8s_object_applier import KubernetesObjectApplier
 
 class WorkloadManager:
     TIME_OUT = 200
-    def __init__(self, data_path, emulation_phase):
+    def __init__(self, data_path, emulation_phase, speed_by=1):
         """
         Initializes the Workload Manager class.
         """
         self.emulation_phase = emulation_phase
+        self.speed_by = speed_by
 
         self.k8s_api = K8SAPI(timeout=self.TIME_OUT)
         self.k8s_object_applier = KubernetesObjectApplier(self.k8s_api)
@@ -79,7 +80,7 @@ class WorkloadManager:
             entry_trace_timestamp = entry["timestamp"]
 
             # 1. Calculate the target wall clock time for the START of this event
-            target_event_start_wall_clock_time = emulation_start_wall_clock_time + entry_trace_timestamp
+            target_event_start_wall_clock_time = emulation_start_wall_clock_time + (entry_trace_timestamp / self.speed_by)
 
             # 2. Get the current wall clock time
             current_wall_clock_time = time.monotonic()
