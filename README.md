@@ -103,6 +103,13 @@ Set up a development environment (no emulation), it's just for test Karpenter ac
 ```
 You can also combine with `--use-karpenter` or `--use-cluster-autoscaler` if needed (it will install the chosen provisioner in your cluster).
 
+#### 7. **Speed Up the Emulation**
+Use `--speed-by` to replay the trace faster than real time, dividing the wait between actions by the given factor. `--speed-by 2` halves the time between actions, `--speed-by 10` divides it by 10, and so on:
+```bash
+./execute_emulation.sh --sim --use-cluster <cluster-context> --data-path <trace-path> --speed-by 10
+```
+**OBS:** `--speed-by` must be a number >= 1. It defaults to 1 (no speed-up) when omitted. The pause KLUE itself uses at the end of the emulation to let the last applied object settle scales down with it too, capped at 5 seconds so it's never longer than that even without a speed-up.
+
 ---
 
 #### ℹ️ **Combining Flags**
@@ -116,7 +123,7 @@ You can combine the flags above to create up to 15 different execution modes, fo
   ./execute_emulation.sh --sim --use-cluster <cluster-context> --data-path <trace-path>
   ```
 
-#### 7. **Help**
+#### 8. **Help**
 To see all available options and combinations, run:
 ```bash
 ./execute_emulation.sh --help

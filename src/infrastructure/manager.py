@@ -13,8 +13,10 @@ from util.k8s_object_applier import KubernetesObjectApplier
 class InfrastructureManager:
     TIME_OUT = 200
     AMOUNT_OF_REAL_NODES = 1
+    TEARDOWN_WAIT_SECONDS = 15
+    TEARDOWN_WAIT_CAP_SECONDS = 5
 
-    def __init__(self, data_path, provisioner, emulation_phase):
+    def __init__(self, data_path, provisioner, emulation_phase, speed_by=1):
         """
         Initializes the Manager class.
         """
@@ -22,6 +24,7 @@ class InfrastructureManager:
         self.karpenter = provisioner == provisioners.KARPENTER
         self.cluster_autoscaler = ClusterAutoscaler() if provisioner == provisioners.CLUSTER_AUTOSCALER else None
         self.emulation_phase = emulation_phase
+        self.speed_by = speed_by
 
         self.k8s_api = K8SAPI(timeout=self.TIME_OUT)
         self.k8s_object_applier = KubernetesObjectApplier(self.k8s_api)
@@ -123,7 +126,7 @@ class InfrastructureManager:
             entry_trace_timestamp = entry["timestamp"]
 
             # 1. Calculate the target wall clock time for the START of this event
-            target_event_start_wall_clock_time = emulation_start_wall_clock_time + entry_trace_timestamp
+            target_event_start_wall_clock_time = emulation_start_wall_clock_time + (entry_trace_timestamp / self.speed_by)
 
             # 2. Get the current wall clock time
             current_wall_clock_time = time.monotonic()
@@ -148,9 +151,11 @@ class InfrastructureManager:
                     except Exception as e:
                         self.log(f"[ERROR] Failed to delete node {node_name}: {e}")
 
-        # The last timestamp in the trace does not matter (it represents the tear down phase),
-        # so we can just sleep for the input step duration.
-        time.sleep(15)
+        # The last timestamp in the trace does not matter (it represents the tear down phase), so
+        # we can just sleep to let the last applied object settle. This wait scales down with
+        # speed_by like everything else, but is capped at TEARDOWN_WAIT_CAP_SECONDS so it is never
+        # longer than that even when speed_by is 1.
+        time.sleep(min(self.TEARDOWN_WAIT_SECONDS / self.speed_by, self.TEARDOWN_WAIT_CAP_SECONDS))
 
     def tear_down(self):
         pass

@@ -2,7 +2,7 @@
 
 # Função para exibir a ajuda
 usage() {
-    echo "Uso: $0 [--dev | --sim] [--use-cluster CONTEXT] [--data-path PATH] [--nodepool-path PATH] [--use-karpenter] [--use-cluster-autoscaler] [--templates-path PATH] [--skip-tracer] [--skip-infra] [--skip-setup] [--skip-install] [--static-infra] [--static-workload] [-h | --help]"
+    echo "Uso: $0 [--dev | --sim] [--use-cluster CONTEXT] [--data-path PATH] [--nodepool-path PATH] [--use-karpenter] [--use-cluster-autoscaler] [--templates-path PATH] [--skip-tracer] [--skip-infra] [--skip-setup] [--skip-install] [--static-infra] [--static-workload] [--speed-by FACTOR] [-h | --help]"
     echo ""
     echo "Opções:"
     echo "  --dev                 Criar ambiente de desenvolvimento"
@@ -23,6 +23,8 @@ usage() {
     echo "                        Use em execuções repetidas, quando o cluster já está preparado"
     echo "  --static-infra        Usar infraestrutura estática na emulação"
     echo "  --static-workload     Usar workload estático na emulação"
+    echo "  --speed-by FACTOR     Acelerar a emulação dividindo o tempo entre ações do trace por"
+    echo "                        FACTOR (um número >= 1, padrão: 1, sem aceleração)"
     echo "  -h, --help            Exibir esta mensagem de ajuda"
     exit 1
 }
@@ -50,6 +52,7 @@ WORKLOAD="dynamic"
 SKIP_INFRA="no-skip-infra"
 SKIP_SETUP="no-skip-setup"
 SKIP_INSTALL="no-skip-install"
+SPEED_BY="1"
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -110,6 +113,10 @@ while [[ $# -gt 0 ]]; do
             WORKLOAD="static"
             shift
             ;;
+        --speed-by)
+            SPEED_BY="$2"
+            shift 2
+            ;;
         -h|--help)
             usage
             ;;
@@ -157,6 +164,11 @@ if [[ -n $TEMPLATES_PATH && $PROVISIONER != "cluster-autoscaler" ]]; then
     usage
 fi
 
+if ! [[ $SPEED_BY =~ ^[0-9]+(\.[0-9]+)?$ ]] || ! awk -v v="$SPEED_BY" 'BEGIN { exit !(v >= 1) }'; then
+    echo "Erro: --speed-by precisa ser um número >= 1."
+    usage
+fi
+
 # Configuração do ambiente
 install_environment() {
     if [[ $SKIP_INSTALL == "skip-install" ]]; then
@@ -173,5 +185,5 @@ if [[ $ENVIRONMENT == "development" ]]; then
 elif [[ $ENVIRONMENT == "emulation" ]]; then
     echo "Configurando ambiente de emulação..."
     install_environment
-    python3 src/main.py "$TRACE_PATH" "$NODEPOOL_PATH" "$PROVISIONER" "$TRACER" "$INFRASTRUCTURE" "$WORKLOAD" "$SKIP_INFRA" "$SKIP_SETUP" "$TEMPLATES_PATH"
+    python3 src/main.py "$TRACE_PATH" "$NODEPOOL_PATH" "$PROVISIONER" "$TRACER" "$INFRASTRUCTURE" "$WORKLOAD" "$SKIP_INFRA" "$SKIP_SETUP" "$TEMPLATES_PATH" "$SPEED_BY"
 fi

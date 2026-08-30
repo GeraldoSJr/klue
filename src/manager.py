@@ -22,7 +22,7 @@ class Manager:
         data_path (string): The path of the JSON with the objects that will be applied by broker.
     """
 
-    def __init__(self, data_path='/tmp', provisioner=provisioners.KARPENTER, infrastructure=None, workload=None, skip_infra=False, skip_setup=False):
+    def __init__(self, data_path='/tmp', provisioner=provisioners.KARPENTER, infrastructure=None, workload=None, skip_infra=False, skip_setup=False, speed_by=1):
         """
         Initializes the Manager class.
         """
@@ -32,8 +32,8 @@ class Manager:
         self.skip_setup = skip_setup
 
         if not self.skip_infra:
-            self.infrastructure_manager = InfrastructureManager(f"{data_path}/infrastructure_description.json", provisioner, infrastructure)
-        self.workload_manager = WorkloadManager(f"{data_path}/workload_description.json", workload)
+            self.infrastructure_manager = InfrastructureManager(f"{data_path}/infrastructure_description.json", provisioner, infrastructure, speed_by)
+        self.workload_manager = WorkloadManager(f"{data_path}/workload_description.json", workload, speed_by)
 
         self.pods_mapping = PodsMapping(provisioner)
         self.collector = Collector(step=30)
