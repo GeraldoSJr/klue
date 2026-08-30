@@ -37,7 +37,20 @@ def test_workload_manager_scales_wait_between_actions_by_speed_by(tmp_path, mock
     manager = WorkloadManager(data_path, emulation_phase="static", speed_by=2)
     manager.emulation()
 
-    assert sleep_mock.call_args_list == [mocker.call(2.0), mocker.call(10.0), mocker.call(25.0), mocker.call(15)]
+    # Teardown wait is 15/2=7.5s, capped at TEARDOWN_WAIT_CAP_SECONDS (5s).
+    assert sleep_mock.call_args_list == [mocker.call(2.0), mocker.call(10.0), mocker.call(25.0), mocker.call(5)]
+
+
+def test_workload_manager_teardown_wait_scales_below_the_cap_at_high_speed(tmp_path, mocker):
+    data_path = write_trace(tmp_path, "workload.json", setup={}, emulation_entries=[{"timestamp": 10}])
+    mocker.patch("time.monotonic", return_value=0.0)
+    sleep_mock = mocker.patch("time.sleep")
+
+    manager = WorkloadManager(data_path, emulation_phase="static", speed_by=5)
+    manager.emulation()
+
+    # Teardown wait is 15/5=3s, already below the 5s cap, so it is left unscaled by the cap.
+    assert sleep_mock.call_args_list == [mocker.call(2.0), mocker.call(3.0)]
 
 
 def test_workload_manager_defaults_to_speed_by_one(tmp_path, mocker):
@@ -50,7 +63,8 @@ def test_workload_manager_defaults_to_speed_by_one(tmp_path, mocker):
     manager = WorkloadManager(data_path, emulation_phase="static")
     manager.emulation()
 
-    assert sleep_mock.call_args_list == [mocker.call(4), mocker.call(20), mocker.call(15)]
+    # Teardown wait is 15/1=15s, capped at TEARDOWN_WAIT_CAP_SECONDS (5s).
+    assert sleep_mock.call_args_list == [mocker.call(4), mocker.call(20), mocker.call(5)]
 
 
 def test_infrastructure_manager_scales_wait_between_actions_by_speed_by(tmp_path, mocker):
@@ -63,7 +77,8 @@ def test_infrastructure_manager_scales_wait_between_actions_by_speed_by(tmp_path
     manager = InfrastructureManager(data_path, provisioner=provisioners.NONE, emulation_phase="static", speed_by=10)
     manager.emulation()
 
-    assert sleep_mock.call_args_list == [mocker.call(1.0), mocker.call(10.0), mocker.call(15)]
+    # Teardown wait is 15/10=1.5s, already below the 5s cap.
+    assert sleep_mock.call_args_list == [mocker.call(1.0), mocker.call(10.0), mocker.call(1.5)]
 
 
 def test_infrastructure_manager_defaults_to_speed_by_one(tmp_path, mocker):
@@ -76,7 +91,8 @@ def test_infrastructure_manager_defaults_to_speed_by_one(tmp_path, mocker):
     manager = InfrastructureManager(data_path, provisioner=provisioners.NONE, emulation_phase="static")
     manager.emulation()
 
-    assert sleep_mock.call_args_list == [mocker.call(10), mocker.call(15)]
+    # Teardown wait is 15/1=15s, capped at TEARDOWN_WAIT_CAP_SECONDS (5s).
+    assert sleep_mock.call_args_list == [mocker.call(10), mocker.call(5)]
 
 
 @pytest.mark.parametrize("value,expected", [

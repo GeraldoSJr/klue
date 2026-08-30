@@ -10,6 +10,9 @@ from util.k8s_object_applier import KubernetesObjectApplier
 
 class WorkloadManager:
     TIME_OUT = 200
+    TEARDOWN_WAIT_SECONDS = 15
+    TEARDOWN_WAIT_CAP_SECONDS = 5
+
     def __init__(self, data_path, emulation_phase, speed_by=1):
         """
         Initializes the Workload Manager class.
@@ -131,9 +134,11 @@ class WorkloadManager:
                     except Exception as e:
                         self.log(f"[ERROR] Failed to delete {kind} {name} in namespace {namespace}: {e}")
 
-        # The last timestamp in the trace does not matter (it represents the tear down phase),
-        # so we can just sleep for 15 seconds.
-        time.sleep(15)
+        # The last timestamp in the trace does not matter (it represents the tear down phase), so
+        # we can just sleep to let the last applied object settle. This wait scales down with
+        # speed_by like everything else, but is capped at TEARDOWN_WAIT_CAP_SECONDS so it is never
+        # longer than that even when speed_by is 1.
+        time.sleep(min(self.TEARDOWN_WAIT_SECONDS / self.speed_by, self.TEARDOWN_WAIT_CAP_SECONDS))
 
     def tear_down(self):
         pass

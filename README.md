@@ -108,7 +108,7 @@ Use `--speed-by` to replay the trace faster than real time, dividing the wait be
 ```bash
 ./execute_emulation.sh --sim --use-cluster <cluster-context> --data-path <trace-path> --speed-by 10
 ```
-**OBS:** `--speed-by` must be a number >= 1. It defaults to 1 (no speed-up) when omitted, and only affects the wait between trace actions, not the fixed pauses KLUE itself uses to let setup/teardown settle.
+**OBS:** `--speed-by` must be a number >= 1. It defaults to 1 (no speed-up) when omitted. The pause KLUE itself uses at the end of the emulation to let the last applied object settle scales down with it too, capped at 5 seconds so it's never longer than that even without a speed-up.
 
 ---
 

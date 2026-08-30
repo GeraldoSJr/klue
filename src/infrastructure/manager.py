@@ -13,6 +13,8 @@ from util.k8s_object_applier import KubernetesObjectApplier
 class InfrastructureManager:
     TIME_OUT = 200
     AMOUNT_OF_REAL_NODES = 1
+    TEARDOWN_WAIT_SECONDS = 15
+    TEARDOWN_WAIT_CAP_SECONDS = 5
 
     def __init__(self, data_path, provisioner, emulation_phase, speed_by=1):
         """
@@ -149,9 +151,11 @@ class InfrastructureManager:
                     except Exception as e:
                         self.log(f"[ERROR] Failed to delete node {node_name}: {e}")
 
-        # The last timestamp in the trace does not matter (it represents the tear down phase),
-        # so we can just sleep for the input step duration.
-        time.sleep(15)
+        # The last timestamp in the trace does not matter (it represents the tear down phase), so
+        # we can just sleep to let the last applied object settle. This wait scales down with
+        # speed_by like everything else, but is capped at TEARDOWN_WAIT_CAP_SECONDS so it is never
+        # longer than that even when speed_by is 1.
+        time.sleep(min(self.TEARDOWN_WAIT_SECONDS / self.speed_by, self.TEARDOWN_WAIT_CAP_SECONDS))
 
     def tear_down(self):
         pass
