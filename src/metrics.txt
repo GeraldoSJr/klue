@@ -15,6 +15,17 @@ kube_pod_info
 karpenter_nodes_allocatable
 karpenter_pods_state
 
+# Scheduler (the default kube-scheduler; a custom scheduler only runs while setup pods are being
+# pinned, i.e. without --skip-setup, and is not scraped).
+scheduler_schedule_attempts_total
+scheduler_pending_pods
+scheduler_queue_incoming_pods_total
+scheduler_preemption_attempts_total
+scheduler_preemption_victims_sum
+scheduler_preemption_victims_count
+scheduler_scheduling_attempt_duration_seconds_sum
+scheduler_scheduling_attempt_duration_seconds_count
+
 # Cluster Autoscaler.
 cluster_autoscaler_nodes_count
 cluster_autoscaler_unschedulable_pods_count
